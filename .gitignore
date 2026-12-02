@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+.env
+
+# Secrets
+firebase_key.json
+firebase_config.json
+
+# Models (downloaded automatically by download_models.py)
+models/*.pt
+models/*.yaml
+
+# Runtime data
+alerts/cheating_alerts.db
+alerts/cheating_alerts.csv
+alerts/screenshots/*
+!alerts/screenshots/.gitkeep
+
+# Build
+build/
+dist/
+*.spec
+.ipynb_checkpoints/
+.DS_Store
