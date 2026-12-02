@@ -1,9 +1,11 @@
 """Cheating Tracking & Alert System - Tkinter desktop app."""
+from collections import deque
 import os
 import queue
 import subprocess
 import sys
 import threading
+import time
 import tkinter as tk
 import webbrowser
 from tkinter import filedialog, messagebox, ttk
@@ -33,10 +35,18 @@ class App:
         self.rows = {}
         self._photo = None
 
+        # Buffer & playback state for delayed or post-processing modes
+        self.frame_buffer = deque()
+        self.playback_mode = "Stream (Live)"
+        self.processing_done = False
+        self.buffer_start_time = None
+        self.last_play_time = 0.0
+        self.video_fps = 25.0
+
         self._build_ui()
         self.refresh_history()
         self.root.protocol("WM_DELETE_WINDOW", self.on_close)
-        self.root.after(30, self.poll)
+        self.root.after(15, self.poll)
 
     # ---------------- UI ----------------
     def _set_icon(self):
@@ -59,6 +69,18 @@ class App:
         self.btn_stop.pack(side="left", padx=6)
         self.show_raw = tk.BooleanVar(value=False)
         ttk.Checkbutton(top, text="Show raw detections", variable=self.show_raw).pack(side="left", padx=12)
+
+        ttk.Label(top, text="Play Mode:").pack(side="left", padx=(8, 4))
+        self.mode_var = tk.StringVar(value="Stream (Live)")
+        mode_combo = ttk.Combobox(
+            top,
+            textvariable=self.mode_var,
+            values=["Stream (Live)", "Delay 10s (Buffer)", "Process Then Play"],
+            state="readonly",
+            width=18,
+        )
+        mode_combo.pack(side="left")
+
         self.status = tk.StringVar(value="Ready. Click 'Upload Video' to start.")
         ttk.Label(top, textvariable=self.status).pack(side="left", padx=12)
 
@@ -76,8 +98,14 @@ class App:
         ttk.Label(right, text="Alert History", font=("Segoe UI", 12, "bold")).pack(anchor="w")
         cols = ("id", "time", "student", "behavior", "conf", "cloud")
         self.tree = ttk.Treeview(right, columns=cols, show="headings", height=18)
-        for c, t, w in [("id", "#", 40), ("time", "Date / Time", 140), ("student", "Student", 60),
-                        ("behavior", "Behavior", 110), ("conf", "Conf.", 55), ("cloud", "Cloud", 50)]:
+        for c, t, w in [
+            ("id", "#", 40),
+            ("time", "Date / Time", 140),
+            ("student", "Student", 60),
+            ("behavior", "Behavior", 110),
+            ("conf", "Conf.", 55),
+            ("cloud", "Cloud", 50),
+        ]:
             self.tree.heading(c, text=t)
             self.tree.column(c, width=w, anchor="center")
         self.tree.pack(fill="both", expand=True)
@@ -89,22 +117,42 @@ class App:
         ttk.Button(btns, text="Refresh", command=self.refresh_history).pack(side="left")
         main.add(right, weight=2)
 
-        ttk.Label(self.root, text=self.db.firebase_status, relief="sunken", anchor="w").pack(fill="x", side="bottom")
+        ttk.Label(self.root, text=self.db.firebase_status, relief="sunken", anchor="w").pack(
+            fill="x", side="bottom"
+        )
 
     # ---------------- Actions ----------------
     def upload_video(self):
         if self.worker and self.worker.is_alive():
             messagebox.showinfo("Busy", "A video is already being processed.")
             return
-        path = filedialog.askopenfilename(title="Select exam video",
-                                          filetypes=[("Video", "*.mp4 *.avi *.mov *.mkv"), ("All files", "*.*")])
+        path = filedialog.askopenfilename(
+            title="Select exam video",
+            filetypes=[("Video", "*.mp4 *.avi *.mov *.mkv"), ("All files", "*.*")],
+        )
         if not path:
             return
+
+        cap = cv2.VideoCapture(path)
+        if cap.isOpened():
+            fps = cap.get(cv2.CAP_PROP_FPS)
+            if fps and fps > 1:
+                self.video_fps = float(fps)
+            cap.release()
+
+        self.playback_mode = self.mode_var.get()
+        self.frame_buffer.clear()
+        self.processing_done = False
+        self.buffer_start_time = time.monotonic()
+        self.last_play_time = 0.0
+
         self.stop_event = threading.Event()
         self.btn_upload.config(state="disabled")
         self.btn_stop.config(state="normal")
         self.progress["value"] = 0
-        self.worker = threading.Thread(target=self._work, args=(path, self.show_raw.get()), daemon=True)
+        self.worker = threading.Thread(
+            target=self._work, args=(path, self.show_raw.get()), daemon=True
+        )
         self.worker.start()
 
     def stop(self):
@@ -115,35 +163,51 @@ class App:
         try:
             self.q.put(("status", "Checking / downloading models..."))
             from download_models import ensure_models
+
             ensure_models(lambda m: self.q.put(("status", m)))
             self.q.put(("status", "Loading models..."))
             self.detector.load()
             self.q.put(("status", f"Processing: {os.path.basename(path)}"))
             self.detector.run(path, self._on_frame, self._on_alert, self.stop_event, raw)
-            self.q.put(("done", None))
+            self.q.put(("proc_done", None))
         except Exception as e:
             self.q.put(("error", str(e)))
 
     def _on_frame(self, frame, idx, total):
-        if self.q.qsize() < 3:  # drop frames if the UI is slower than the model
-            self.q.put(("frame", (frame, idx, total)))
+        if self.playback_mode == "Stream (Live)":
+            while self.q.qsize() >= 2:
+                try:
+                    old_kind, old_data = self.q.get_nowait()
+                    if old_kind != "frame":
+                        self.q.put((old_kind, old_data))
+                        break
+                except queue.Empty:
+                    break
+        self.q.put(("frame", (frame, idx, total)))
 
     def _on_alert(self, info):
-        info["id"] = self.db.add_alert(**info)  # screenshot already saved by detector
+        info["id"] = self.db.add_alert(**info)
         self.q.put(("alert", info))
 
     # ---------------- Main-thread polling ----------------
     def poll(self):
-        last_frame = None
+        latest_stream_frame = None
         try:
             while True:
                 kind, data = self.q.get_nowait()
                 if kind == "frame":
-                    last_frame = data
+                    if self.playback_mode == "Stream (Live)":
+                        latest_stream_frame = data
+                    else:
+                        self.frame_buffer.append(data)
                 elif kind == "status":
                     self.status.set(data)
                 elif kind == "alert":
                     self.on_alert_ui(data)
+                elif kind == "proc_done":
+                    self.processing_done = True
+                    if self.playback_mode == "Process Then Play":
+                        self.status.set("Processing complete. Playing video...")
                 elif kind == "done":
                     self.finish("Finished processing video.")
                 elif kind == "error":
@@ -151,9 +215,39 @@ class App:
                     messagebox.showerror("Error", data)
         except queue.Empty:
             pass
-        if last_frame:
-            self.show_frame(*last_frame)
-        self.root.after(30, self.poll)
+
+        now = time.monotonic()
+        frame_interval = 1.0 / max(1.0, self.video_fps)
+
+        if self.playback_mode == "Stream (Live)":
+            if latest_stream_frame:
+                self.show_frame(*latest_stream_frame)
+            if self.processing_done:
+                self.q.put(("done", None))
+
+        elif self.playback_mode == "Delay 10s (Buffer)":
+            elapsed_since_start = now - (self.buffer_start_time or now)
+            if elapsed_since_start < 10.0 and not self.processing_done:
+                rem = max(0.0, 10.0 - elapsed_since_start)
+                self.status.set(f"Buffering processed frames... starting in {rem:.1f}s")
+            else:
+                if self.frame_buffer and (now - self.last_play_time) >= frame_interval:
+                    self.last_play_time = now
+                    self.show_frame(*self.frame_buffer.popleft())
+                elif self.processing_done and not self.frame_buffer:
+                    self.q.put(("done", None))
+
+        elif self.playback_mode == "Process Then Play":
+            if not self.processing_done:
+                self.status.set(f"Processing video first... ({len(self.frame_buffer)} frames ready)")
+            else:
+                if self.frame_buffer and (now - self.last_play_time) >= frame_interval:
+                    self.last_play_time = now
+                    self.show_frame(*self.frame_buffer.popleft())
+                elif not self.frame_buffer:
+                    self.q.put(("done", None))
+
+        self.root.after(15, self.poll)
 
     def finish(self, msg):
         self.status.set(msg)
@@ -164,8 +258,12 @@ class App:
         w = max(self.video_label.winfo_width(), 320)
         h = max(self.video_label.winfo_height(), 240)
         fh, fw = frame.shape[:2]
+        if fw <= 0 or fh <= 0:
+            return
         s = min(w / fw, h / fh)
-        img = cv2.resize(frame, (int(fw * s), int(fh * s)))
+        target_w = max(1, int(fw * s))
+        target_h = max(1, int(fh * s))
+        img = cv2.resize(frame, (target_w, target_h), interpolation=cv2.INTER_LINEAR)
         img = Image.fromarray(cv2.cvtColor(img, cv2.COLOR_BGR2RGB))
         self._photo = ImageTk.PhotoImage(img)
         self.video_label.config(image=self._photo)
@@ -182,12 +280,16 @@ class App:
         t.overrideredirect(True)
         t.attributes("-topmost", True)
         t.configure(bg="#b71c1c")
-        lines = [("Cheating Alert Detected", ("Segoe UI", 12, "bold")),
-                 (f"Behavior: {info['behavior']} detected (Student {info['student_id']})", ("Segoe UI", 10)),
-                 (f"Time: {info['clock']}", ("Segoe UI", 10)),
-                 ("Screenshot saved successfully.", ("Segoe UI", 10))]
+        lines = [
+            ("Cheating Alert Detected", ("Segoe UI", 12, "bold")),
+            (f"Behavior: {info['behavior']} detected (Student {info['student_id']})", ("Segoe UI", 10)),
+            (f"Time: {info['clock']}", ("Segoe UI", 10)),
+            ("Screenshot saved successfully.", ("Segoe UI", 10)),
+        ]
         for text, font in lines:
-            tk.Label(t, text=text, font=font, fg="white", bg="#b71c1c", anchor="w").pack(fill="x", padx=14, pady=2)
+            tk.Label(t, text=text, font=font, fg="white", bg="#b71c1c", anchor="w").pack(
+                fill="x", padx=14, pady=2
+            )
         t.update_idletasks()
         w, h = 360, t.winfo_reqheight() + 10
         x = self.root.winfo_screenwidth() - w - 20
@@ -200,9 +302,18 @@ class App:
         self.tree.delete(*self.tree.get_children())
         self.rows = {}
         for r in self.db.list_alerts():
-            iid = self.tree.insert("", "end", values=(
-                r["id"], r["event_time"], r["student_id"], r["behavior"],
-                f"{r['confidence']:.2f}", "Yes" if r["firebase_url"] else "-"))
+            iid = self.tree.insert(
+                "",
+                "end",
+                values=(
+                    r["id"],
+                    r["event_time"],
+                    r["student_id"],
+                    r["behavior"],
+                    f"{r['confidence']:.2f}",
+                    "Yes" if r["firebase_url"] else "-",
+                ),
+            )
             self.rows[iid] = r
 
     def _selected(self):
@@ -228,8 +339,11 @@ class App:
         img.thumbnail((1000, 700))
         win._photo = ImageTk.PhotoImage(img)
         tk.Label(win, image=win._photo).pack()
-        tk.Label(win, text=f"{r['event_time']}  |  video time {r['video_time']}  |  "
-                           f"confidence {r['confidence']:.2f}").pack(pady=4)
+        tk.Label(
+            win,
+            text=f"{r['event_time']}  |  video time {r['video_time']}  |  "
+            f"confidence {r['confidence']:.2f}",
+        ).pack(pady=4)
 
     def open_folder(self):
         C.SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
