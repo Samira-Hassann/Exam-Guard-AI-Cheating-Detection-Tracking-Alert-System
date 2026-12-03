@@ -2,11 +2,11 @@
 
 A desktop application that **tracks every student in an exam video, detects cheating behavior, turns the student's box red, takes a screenshot, stores the incident in a database, and shows an instant alert.**
 
-Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite / Firebase**.
+Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite**.
 
 | | |
 |---|---|
-| 📓 **Training notebook** | [`notebooks/automated-exam-cheating-detection-tracking.ipynb`](https://www.kaggle.com/code/samoura/automated-exam-cheating-detection-tracking) 
+| 📓 **Training notebook** | [`notebooks/automated-exam-cheating-detection-tracking.ipynb`](notebooks/automated-exam-cheating-detection-tracking.ipynb) · [Kaggle version](https://www.kaggle.com/code/YOUR_KAGGLE_USERNAME/automated-exam-cheating-detection-tracking) |
 | 🎬 **Demo video** | [Watch the demo](YOUR_DEMO_VIDEO_LINK) |
 | 🗂️ **Dataset** | [Cheat-Detect-System v8 (Roboflow)](https://universe.roboflow.com/elgohary-5mdkx/cheat-detect-system-exd63/dataset/8) |
 
@@ -35,7 +35,7 @@ Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite / Firebase**.
 - **Color-coded boxes** – 🟩 green = normal student, 🟥 red = confirmed cheating.
 - **Temporal filtering** – a behavior must persist over a sliding window before it counts, which removes single-frame false alarms.
 - **Automatic screenshots** – saved to `alerts/screenshots/`.
-- **Database** – every alert (date/time, student ID, behavior, confidence, screenshot path / Firebase URL) is saved in SQLite, and optionally in **Firebase Firestore + Storage**.
+- **Database** – every alert (date/time, video time, student ID, behavior, confidence, screenshot path) is saved in a local **SQLite** database.
 - **Desktop notification** – instant popup: *Cheating Alert Detected / Behavior / Time / Screenshot saved successfully.*
 - **Alert history** – browse past incidents and open their screenshots.
 - **Custom app icon.**
@@ -57,7 +57,7 @@ Video frame
                                    │
         ┌──────────────────────────┴──────────────────────────┐
    draw RED box                                      save screenshot
-                                                     insert DB row (+ Firebase)
+                                                     insert row in SQLite
                                                      show desktop notification
 ```
 
@@ -77,12 +77,11 @@ Per class mAP@50: Hand-Gestures 95.3% · Cheating-Paper 89.9% · Cheating 89.4% 
 exam-guard-cheating-detection/
 ├── app.py                      # Tkinter GUI (upload, video view, history, notifications)
 ├── detector.py                 # Tracking + detection + association + temporal logic
-├── database.py                 # SQLite storage + optional Firebase Firestore/Storage
+├── database.py                 # SQLite storage
 ├── config.py                   # Paths, thresholds, model download IDs
 ├── download_models.py          # Downloads the 3 model files from Google Drive
 ├── icon.py                     # Generates the app icon
 ├── requirements.txt
-├── firebase_config.example.json
 ├── LICENSE
 ├── .gitignore
 ├── assets/                     # icon.png / icon.ico
@@ -131,16 +130,6 @@ Place them in the `models/` folder using exactly these names.
 4. When cheating is confirmed you get a popup, a screenshot is saved and a row is added to **Alert History**.
 5. Select any alert and click **View Screenshot** (or double-click it). **Open Folder** opens `alerts/screenshots/`.
 
-## ☁️ Firebase (optional)
-
-The app works fully offline with SQLite. To also sync alerts to the cloud:
-
-1. Firebase Console → Project settings → Service accounts → **Generate new private key** → save as `firebase_key.json` in the project root.
-2. Create a **Firestore** database (collection `cheating_alerts` is created automatically).
-3. To upload screenshots, enable **Storage**, copy `firebase_config.example.json` to `firebase_config.json` and put your bucket name in it.
-
-`firebase_key.json` and `firebase_config.json` are git-ignored – never commit your key.
-
 ## ⚙️ Configuration
 
 All thresholds live in `config.py`: per-class confidence, association settings, temporal window (`WINDOW_SECONDS`, `MIN_HITS_RATIO`, `MIN_CONSECUTIVE_HITS`) and alert cooldown.
@@ -161,7 +150,7 @@ Copy the `models/` and `alerts/` folders next to the generated `.exe`.
 
 ## 🧰 Tech Stack
 
-Python · Ultralytics YOLOv8 · BoT-SORT (Re-ID) · OpenCV · PyTorch · Tkinter · Pillow · SQLite · Firebase (Firestore / Storage) · Roboflow
+Python · Ultralytics YOLOv8 · BoT-SORT (Re-ID) · OpenCV · PyTorch · Tkinter · Pillow · SQLite · Roboflow
 
 ## 📄 License
 
