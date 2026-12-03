@@ -3,5 +3,3 @@ opencv-python
 Pillow
 gdown
 lap
-# optional (only if you use Firebase):
-firebase-admin
