@@ -22,21 +22,6 @@ SCREENSHOTS_DIR = ALERTS_DIR / "screenshots"
 DB_PATH = ALERTS_DIR / "cheating_alerts.db"
 ASSETS_DIR = BASE_DIR / "assets"
 
-# ---------- Firebase (optional) ----------
-# Put your service-account key next to app.py as firebase_key.json.
-# Put {"storageBucket": "your-project.appspot.com"} in firebase_config.json
-FIREBASE_KEY = BASE_DIR / "firebase_key.json"
-FIREBASE_CONFIG = BASE_DIR / "firebase_config.json"
-FIRESTORE_COLLECTION = "cheating_alerts"
-
-def firebase_bucket() -> str:
-    if FIREBASE_CONFIG.exists():
-        try:
-            return json.loads(FIREBASE_CONFIG.read_text(encoding="utf-8")).get("storageBucket", "")
-        except Exception:
-            return ""
-    return ""
-
 # ---------- Detection parameters (from the notebook's final pipeline) ----------
 NORMAL_CLASS_NAMES = {"normal", "normal action", "non cheating", "noncheating"}
 DEFAULT_CHEAT_CONF = 0.25
