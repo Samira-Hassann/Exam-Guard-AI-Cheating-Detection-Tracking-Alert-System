@@ -6,7 +6,7 @@ Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite**.
 
 | | |
 |---|---|
-| 📓 **Training notebook** | [`notebooks/automated-exam-cheating-detection-tracking.ipynb`](notebooks/automated-exam-cheating-detection-tracking.ipynb) · [Kaggle version](https://www.kaggle.com/code/YOUR_KAGGLE_USERNAME/automated-exam-cheating-detection-tracking) |
+| 📓 **Training notebook** | [Kaggle Notebook](https://www.kaggle.com/code/samoura/automated-exam-cheating-detection-tracking) |
 | 🎬 **Demo video** | [Watch the demo](YOUR_DEMO_VIDEO_LINK) |
 | 🗂️ **Dataset** | [Cheat-Detect-System v8 (Roboflow)](https://universe.roboflow.com/elgohary-5mdkx/cheat-detect-system-exd63/dataset/8) |
 
