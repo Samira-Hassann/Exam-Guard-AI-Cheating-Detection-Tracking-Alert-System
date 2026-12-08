@@ -7,20 +7,20 @@ Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite**.
 | | |
 |---|---|
 | 📓 **Training notebook** | [Kaggle Notebook](https://www.kaggle.com/code/samoura/automated-exam-cheating-detection-tracking) |
-| 🎬 **Demo video** | [Watch the demo](YOUR_DEMO_VIDEO_LINK) |
+| 🎬 **Demo video** | [Watch the demo](https://github.com/Samira-Hassann/Exam-Guard-AI-Cheating-Detection-Tracking-Alert-System/blob/509bcbfcc9f01c8c186139edc3db62ab223b2b92/docs/demo/AI%20Cheating%20Detection%2C%20Tracking%20%26%20Alert%20System.mp4) |
 | 🗂️ **Dataset** | [Cheat-Detect-System v8 (Roboflow)](https://universe.roboflow.com/elgohary-5mdkx/cheat-detect-system-exd63/dataset/8) |
 
 ---
 
 ## 📸 Screenshots
 
-| Main window | Cheating alert notification |
-|:-:|:-:|
+| Main window |
+|:-:|
 | ![Main window](docs/screenshots/MAIN.png) |
 
 | Screenshot viewer |
-|:-:|:-:|
-![Viewer](docs/screenshots/screenshot.png) |
+|:-:|
+![Viewer](docs/screenshots/Screenshot.png) |
 
 ## 🎬 Demo
 
@@ -151,7 +151,3 @@ Copy the `models/` and `alerts/` folders next to the generated `.exe`.
 ## 🧰 Tech Stack
 
 Python · Ultralytics YOLOv8 · BoT-SORT (Re-ID) · OpenCV · PyTorch · Tkinter · Pillow · SQLite · Roboflow
-
-## 📄 License
-
-MIT – see [LICENSE](LICENSE).
