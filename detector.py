@@ -95,8 +95,9 @@ class CheatingDetector:
         self.names = [str(self.cheat_model.names[i]) for i in sorted(self.cheat_model.names)]
         self.suspicious = [n for n in self.names if not is_normal(n)]
 
-    def run(self, video_path, on_frame, on_alert, stop_event, show_raw=False):
-        """on_frame(frame_bgr, idx, total) / on_alert(dict) are called from this thread."""
+    def run(self, video_path, on_frame, on_alert, stop_event, show_raw=False, out_path=None):
+        """on_frame(frame_bgr, idx, total, stats) / on_alert(dict) are called from this thread.
+        If out_path is given the annotated video is written there. Returns the saved path or None."""
         from ultralytics import YOLO
         self.load()
         person_model = YOLO(str(C.PERSON_MODEL))  # fresh instance => fresh tracker state
@@ -112,6 +113,8 @@ class CheatingDetector:
 
         students = {}
         frame_no = 0
+        writer = None
+        saved = None
         try:
             while not stop_event.is_set():
                 ok, frame = cap.read()
@@ -198,6 +201,22 @@ class CheatingDetector:
                         "screenshot_path": str(shot),
                     })
 
-                on_frame(frame, frame_no, total)
+                if out_path and writer is None:
+                    h, w = frame.shape[:2]
+                    writer = cv2.VideoWriter(str(out_path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (w, h))
+                    if not writer.isOpened():
+                        writer = None
+                        out_path = None
+                if writer is not None:
+                    writer.write(frame)
+                    saved = str(out_path)
+
+                stats = {"unique": len(students),
+                         "flagged": sum(1 for t in p_ids if students[t].confirmed),
+                         "visible": len(p_ids)}
+                on_frame(frame, frame_no, total, stats)
         finally:
             cap.release()
+            if writer is not None:
+                writer.release()
+        return saved
