@@ -16,15 +16,15 @@ Built with **YOLOv8 + BoT-SORT (Re-ID) + Tkinter + SQLite**.
 
 | Main window | Cheating alert notification |
 |:-:|:-:|
-| ![Main window](docs/screenshots/main_window.png) | ![Alert](docs/screenshots/alert_toast.png) |
+| ![Main window](docs/screenshots/MAIN.png) |
 
-| Alert history | Screenshot viewer |
+| Screenshot viewer |
 |:-:|:-:|
-| ![History](docs/screenshots/alert_history.png) | ![Viewer](docs/screenshots/screenshot_viewer.png) |
+![Viewer](docs/screenshots/screenshot.png) |
 
 ## 🎬 Demo
 
-[![Demo video](docs/screenshots/main_window.png)](YOUR_DEMO_VIDEO_LINK)
+[![Demo video](docs/screenshots/MAIN.png)](YOUR_DEMO_VIDEO_LINK)
 
 ---
 
