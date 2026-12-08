@@ -19,6 +19,7 @@ DRIVE_FILES = {
 # ---------- Local storage ----------
 ALERTS_DIR = BASE_DIR / "alerts"
 SCREENSHOTS_DIR = ALERTS_DIR / "screenshots"
+PROCESSED_DIR = ALERTS_DIR / "processed"   # annotated output videos
 DB_PATH = ALERTS_DIR / "cheating_alerts.db"
 ASSETS_DIR = BASE_DIR / "assets"
 
