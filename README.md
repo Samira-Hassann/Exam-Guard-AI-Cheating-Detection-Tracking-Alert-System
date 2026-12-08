@@ -82,14 +82,11 @@ exam-guard-cheating-detection/
 ├── download_models.py          # Downloads the 3 model files from Google Drive
 ├── icon.py                     # Generates the app icon
 ├── requirements.txt
-├── LICENSE
 ├── .gitignore
 ├── assets/                     # icon.png / icon.ico
 ├── models/                     # cheat_best.pt, yolov8n.pt, botsort_reid.yaml (auto-downloaded)
 ├── alerts/
 │   └── screenshots/            # saved evidence images (+ cheating_alerts.db at runtime)
-├── notebooks/
-│   └── automated-exam-cheating-detection-tracking.ipynb
 └── docs/
     ├── screenshots/            # README images
     └── demo/                   # demo video
